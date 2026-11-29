@@ -119,3 +119,48 @@ def test_engine_runs_normally_within_budget(tmp_path):
     assert snapshot["calls"] == 5 and snapshot["tripped"] is None
     assert snapshot["tokens"] == result.total_input_tokens + result.total_output_tokens
     engine.close()
+
+
+def test_counters_survive_a_restart(tmp_path):
+    db = tmp_path / "spend.sqlite3"
+    first = SpendGuard(SpendLimits(max_calls=2), database_path=db)
+    first.before_call("s", "m", "sys", "a")
+    first.record("s", 40, 10, 0.01)
+    first.close()
+
+    second = SpendGuard(SpendLimits(max_calls=2), database_path=db)
+    snapshot = second.snapshot("s")
+    assert snapshot["calls"] == 1 and snapshot["tokens"] == 50 and snapshot["cost_usd"] == 0.01
+    second.before_call("s", "m", "sys", "b")
+    with pytest.raises(SpendLimitExceeded):
+        second.before_call("s", "m", "sys", "c")
+    second.close()
+
+    third = SpendGuard(SpendLimits(max_calls=2), database_path=db)
+    with pytest.raises(SpendLimitExceeded):  # a tripped session stays tripped after restart
+        third.before_call("s", "m", "sys", "d")
+    third.close()
+
+
+def test_two_guards_on_one_database_share_the_budget(tmp_path):
+    db = tmp_path / "spend.sqlite3"
+    worker_a = SpendGuard(SpendLimits(max_calls=3), database_path=db)
+    worker_b = SpendGuard(SpendLimits(max_calls=3), database_path=db)
+    worker_a.before_call("s", "m", "sys", "1")
+    worker_b.before_call("s", "m", "sys", "2")
+    worker_a.before_call("s", "m", "sys", "3")
+    with pytest.raises(SpendLimitExceeded):
+        worker_b.before_call("s", "m", "sys", "4")
+    worker_a.close()
+    worker_b.close()
+
+
+def test_reset_lifts_a_stop(tmp_path):
+    guard = SpendGuard(SpendLimits(max_calls=1), database_path=tmp_path / "spend.sqlite3")
+    guard.before_call("s", "m", "sys", "a")
+    with pytest.raises(SpendLimitExceeded):
+        guard.before_call("s", "m", "sys", "b")
+    guard.reset("s")
+    guard.before_call("s", "m", "sys", "c")
+    assert guard.snapshot("s")["calls"] == 1
+    guard.close()

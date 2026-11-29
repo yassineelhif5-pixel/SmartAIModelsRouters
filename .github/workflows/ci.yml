@@ -43,3 +43,25 @@ jobs:
               $errors | Format-List | Out-String | Write-Error
             }
           }
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t hif:ci .
+      - name: Start the gateway and check /healthz
+        run: |
+          docker run -d --name hif -p 8765:8765 --read-only --tmpfs /tmp \
+            -e HIF_GATEWAY_API_KEY=ci-only-not-a-secret-0123456789abcdef \
+            -e HIF_GATEWAY_BEHIND_TLS_PROXY=true -e HIF_GATEWAY_ALLOWED_HOSTS='127.0.0.1:*,localhost:*' \
+            -e HIF_MODEL_POOL=mock/model hif:ci
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8765/healthz && exit 0
+            sleep 2
+          done
+          docker logs hif
+          exit 1
+      - name: Check the backup script
+        run: bash -n scripts/backup-hif-db.sh

@@ -105,7 +105,10 @@ mcp = create_mcp_server()
 
 
 def main() -> None:
-    """Run the local stdio MCP transport."""
+    """Run the local stdio MCP transport (logs go to stderr, never to the protocol stream)."""
+    from hif.log import configure_logging
+
+    configure_logging()
     mcp.run(transport="stdio")
 
 

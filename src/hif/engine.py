@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import Any
 
@@ -14,7 +15,10 @@ from hif.resources import AdaptiveConcurrency, LocalExecutionPool
 from hif.router import ModelRouter
 from hif.schemas import HIFRunResult, NodeResult, PlannedNode
 from hif.spend_guard import SpendGuard, SpendLimitExceeded, SpendLimits
+
 from hif.storage import HIFStore
+
+logger = logging.getLogger("hif.engine")
 
 
 class HIFEngine:
@@ -45,7 +49,7 @@ class HIFEngine:
             max_calls=self.settings.session_max_calls,
             max_cost_usd=self.settings.session_max_cost_usd,
             loop_repeat_limit=self.settings.session_loop_repeat_limit,
-        ))
+        ), database_path=self.settings.database_path)
 
     async def run_local_io(self, function, *args):
         """Execute blocking local I/O helpers without blocking the async event loop."""
@@ -61,8 +65,9 @@ class HIFEngine:
         return await self.run_local_io(scan_project, project_path)
 
     def close(self) -> None:
-        """Release lazy local worker pools without waiting on unrelated work."""
+        """Release lazy local worker pools and the spend guard's database connection."""
         self.local_workers.close()
+        self.spend_guard.close()
 
     def _semaphore_for(self, model: str) -> asyncio.Semaphore:
         from hif.providers import provider_name
@@ -100,7 +105,13 @@ class HIFEngine:
         failures: list[str] = []
         for attempt, model in enumerate(candidates):
             # The spend guard runs before every attempt, fallbacks included.
-            self.spend_guard.before_call(session_id, model, system_prompt, user_prompt)
+            try:
+                self.spend_guard.before_call(session_id, model, system_prompt, user_prompt)
+            except SpendLimitExceeded as exc:
+                logger.warning("Spend guard stopped the session.", extra={
+                    "event": "spend_guard_tripped", "session_id": session_id,
+                    "model": model, "reason": exc.reason})
+                raise
             try:
                 async with self._semaphore_for(model):
                     response = await self.provider.complete(
@@ -117,11 +128,18 @@ class HIFEngine:
                 return response, attempt
             except ProviderError as exc:
                 failures.append(f"{model}: {exc}")
+                logger.warning("Provider call failed.", extra={
+                    "event": "provider_error", "session_id": session_id, "model": model,
+                    "status_code": exc.status_code, "retryable": exc.retryable,
+                    "error": str(exc)[:300]})
                 if not exc.retryable:
                     raise
                 self.router.mark_unavailable(model, exc.retry_after)
             except Exception as exc:
                 failures.append(f"{model}: {type(exc).__name__}: {exc}")
+                logger.error("Unexpected provider failure.", extra={
+                    "event": "provider_exception", "session_id": session_id, "model": model,
+                    "error_type": type(exc).__name__})
                 break
         raise RuntimeError(
             "All eligible provider attempts failed. " + " | ".join(failures[-4:])
@@ -399,7 +417,7 @@ class HIFEngine:
                 synthesis.content[:self.settings.max_context_chars],
             )
             self.store.set_session_status(sid, "completed")
-            return HIFRunResult(
+            result = HIFRunResult(
                 session_id=sid,
                 goal=goal,
                 plan=plan,
@@ -415,11 +433,18 @@ class HIFEngine:
                 ),
                 elapsed_ms=int((time.perf_counter() - started) * 1000),
             )
+            logger.info("Run completed.", extra={
+                "event": "run_completed", "session_id": sid, "nodes": len(ordered),
+                "input_tokens": result.total_input_tokens,
+                "output_tokens": result.total_output_tokens, "elapsed_ms": result.elapsed_ms})
+            return result
         except SpendLimitExceeded:
             self.store.set_session_status(sid, "stopped_by_spend_guard")
             raise
-        except Exception:
+        except Exception as exc:
             self.store.set_session_status(sid, "failed")
+            logger.error("Run failed.", extra={"event": "run_failed", "session_id": sid,
+                                               "error_type": type(exc).__name__})
             raise
 
     def status(self, session_id: str) -> dict[str, Any]:

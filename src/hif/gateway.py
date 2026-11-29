@@ -360,16 +360,22 @@ def create_app():
 
 
 def main() -> None:
-    """Start the HIF gateway; non-loopback binds require explicit TLS files."""
+    """Start the HIF gateway; non-loopback binds require TLS files or a declared TLS proxy."""
+    from hif.log import configure_logging
+
+    configure_logging()
     settings = Settings.from_env()
     host = settings.gateway_host
     local_hosts = {"127.0.0.1", "localhost", "::1"}
     ssl_certfile = str(settings.gateway_tls_certfile) if settings.gateway_tls_certfile else None
     ssl_keyfile = str(settings.gateway_tls_keyfile) if settings.gateway_tls_keyfile else None
-    if host not in local_hosts and not (ssl_certfile and ssl_keyfile):
+    if (host not in local_hosts and not (ssl_certfile and ssl_keyfile)
+            and not settings.gateway_behind_tls_proxy):
         raise SystemExit(
             "Refusing a non-loopback bind without HIF_GATEWAY_TLS_CERTFILE and "
-            "HIF_GATEWAY_TLS_KEYFILE. Use a trusted TLS reverse proxy or provide a certificate."
+            "HIF_GATEWAY_TLS_KEYFILE. Provide a certificate, or set "
+            "HIF_GATEWAY_BEHIND_TLS_PROXY=true when a TLS reverse proxy on a private network "
+            "(such as the Caddy service in docker-compose.yml) is the only way in."
         )
 
     uvicorn.run(

@@ -1,0 +1,49 @@
+# HIF gateway for a private pilot: the gateway listens only on the internal Docker network,
+# Caddy terminates HTTPS (automatic Let's Encrypt certificate) and is the only exposed service.
+#
+# 1. Copy .env.example to .env, set HIF_GATEWAY_API_KEY (long random value) and your
+#    provider keys (MISTRAL_API_KEY, ANTHROPIC_API_KEY, ...).
+# 2. Set HIF_DOMAIN to a DNS name that points to this server (or keep "localhost" to test).
+# 3. docker compose up -d --build
+# Health: https://$HIF_DOMAIN/healthz · Logs: docker compose logs -f hif (JSON, keys redacted).
+
+services:
+  hif:
+    build: .
+    image: hif:0.4.0
+    env_file: .env
+    environment:
+      HIF_GATEWAY_HOST: 0.0.0.0
+      HIF_GATEWAY_BEHIND_TLS_PROXY: "true"
+      # DNS-rebinding protection for the MCP endpoint: only requests for your domain pass.
+      HIF_GATEWAY_ALLOWED_HOSTS: "${HIF_DOMAIN:-localhost},${HIF_DOMAIN:-localhost}:*"
+      HIF_DATABASE_PATH: /data/hif.sqlite3
+    volumes:
+      - hif-data:/data
+    expose:
+      - "8765"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2
+    depends_on: [hif]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      HIF_DOMAIN: ${HIF_DOMAIN:-localhost}
+    command: caddy reverse-proxy --from ${HIF_DOMAIN:-localhost} --to hif:8765
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  hif-data:
+  caddy-data:
+  caddy-config:

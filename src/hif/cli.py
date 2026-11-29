@@ -26,6 +26,14 @@ security_app = typer.Typer(help="Fast, read-only security checks for application
 app.add_typer(security_app, name="security")
 
 
+@app.callback()
+def _setup() -> None:
+    """Configure structured, redacted logging for every command."""
+    from hif.log import configure_logging
+
+    configure_logging()
+
+
 
 @security_app.command("scan")
 def security_scan(
@@ -239,6 +247,28 @@ def bench(
         table.add_row(label, str(summary["baseline"][key]), str(summary["hif"][key]))
     console.print(table)
     console.print(f"[dim]Report: {md_path} · raw data: {json_path}[/dim]")
+
+
+@app.command()
+def spend(
+    session_id: str = typer.Argument(..., help="HIF session identifier."),
+    reset: bool = typer.Option(False, "--reset", help="Clear the session's counters and stop."),
+) -> None:
+    """Show (or reset) a session's spend guard counters."""
+    from hif.spend_guard import SpendGuard, SpendLimits
+
+    settings = Settings.from_env()
+    guard = SpendGuard(SpendLimits(
+        max_tokens=settings.session_max_tokens, max_calls=settings.session_max_calls,
+        max_cost_usd=settings.session_max_cost_usd,
+        loop_repeat_limit=settings.session_loop_repeat_limit,
+    ), database_path=settings.database_path)
+    if reset:
+        guard.reset(session_id)
+        console.print(f"Spend counters cleared for session {session_id}.")
+    snapshot = guard.snapshot(session_id)
+    guard.close()
+    console.print_json(data=snapshot)
 
 
 @app.command()

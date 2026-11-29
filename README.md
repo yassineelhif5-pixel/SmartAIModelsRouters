@@ -53,7 +53,8 @@ No API key? Run a local model: `HIF_ENABLE_OLLAMA=true HIF_MODEL_POOL=ollama/lla
 | Independent multi-provider project evaluation (validated, conditional, rejected, inconclusive) and approval-gated counter-test plans | MCP tools `hif_evaluate_project`, `hif_countertest_plan`, [docs/MULTI-MODEL-EVALUATION.md](docs/MULTI-MODEL-EVALUATION.md) |
 | Execution profiles `auto`, `browser`, `small`, `standard`, `server` that size concurrency, context and output | `HIF_EXECUTION_PROFILE` |
 | Read-only security pre-audit of AI-generated code | `hif security scan .` |
-| MCP server (stdio) and authenticated REST + MCP gateway for a single-tenant pilot | `hif mcp`, `hif gateway` |
+| MCP server (stdio) and authenticated REST + MCP gateway for a single-tenant pilot | `hif mcp`, `hif gateway`, `docker compose up` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)) |
+| JSON logs with API keys and tokens masked | `HIF_LOG_FORMAT`, `HIF_LOG_LEVEL` |
 | Skills for Claude, ChatGPT/Codex, Gemini, Copilot, Cursor, Kimi and Qwen, plus a portable Agent Plugin | `scripts/install-hif-skills.sh`, `plugins/hif-universal/` |
 
 Planned work lives in [docs/ROADMAP.md](docs/ROADMAP.md). Design specifications for later
@@ -82,7 +83,8 @@ HIF_SESSION_LOOP_REPEAT_LIMIT=3    # identical prompt to the same model
 ```
 
 A session that crosses a limit stops with the status `stopped_by_spend_guard` and makes no
-further calls.
+further calls. Counters are stored in SQLite, so they survive restarts and are shared by
+every HIF process; `hif spend <session-id>` shows them and `--reset` lifts a stop.
 
 ## Skills for your assistant
 
@@ -127,7 +129,7 @@ editions by ZirconAI.fr. The boundary is described in [COMMERCIAL.md](COMMERCIAL
 
 - [Quickstart](docs/QUICKSTART.md) · [Installation](docs/INSTALLATION.md) · [Architecture](docs/ARCHITECTURE.md)
 - [Providers](docs/PROVIDERS.md) · [Routing](docs/PIPELINE-AND-MODEL-ROUTING.md) · [Quota failover](docs/QUOTA-FAILOVER.md)
-- [Gateway](docs/GATEWAY.md) · [Security](docs/SECURITY.md) · [Security review for AI-generated code](docs/SECURITY-VIBE-CODING.md)
+- [Deployment for a pilot](docs/DEPLOYMENT.md) · [Gateway](docs/GATEWAY.md) · [Security](docs/SECURITY.md) · [Security review for AI-generated code](docs/SECURITY-VIBE-CODING.md)
 - [Node orchestration](docs/NODE-ORCHESTRATION.md) · [Shared memory](docs/SHARED-MEMORY.md) · [Resource management](docs/RESOURCE-MANAGEMENT.md)
 - [Multi-model evaluation](docs/MULTI-MODEL-EVALUATION.md) · [Plugin and skill packaging](docs/PLUGIN-AND-SKILL-PACKAGING.md)
 - [Platform support](docs/PLATFORM-SUPPORT.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)

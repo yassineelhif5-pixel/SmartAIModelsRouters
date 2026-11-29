@@ -2,6 +2,17 @@
 
 All notable changes to HIF are listed here. Dates are in ISO format.
 
+## Unreleased
+
+### Added
+- Spend guard counters stored in SQLite: they survive restarts and are shared by every HIF
+  process on the same database; new `hif spend <session-id> [--reset]` command.
+- Structured JSON logs (`hif/log.py`) with masking of API keys, bearer tokens, JWTs and secret
+  environment values; events for completed and failed runs, provider errors and spend stops.
+- Dockerfile (non-root, read-only filesystem, health check), `docker-compose.yml` with Caddy for
+  HTTPS, `HIF_GATEWAY_BEHIND_TLS_PROXY`, `scripts/backup-hif-db.sh` and `docs/DEPLOYMENT.md`.
+- CI builds the Docker image and checks the gateway's `/healthz`.
+
 ## 0.4.0 — 2026-11-28
 
 ### Added
