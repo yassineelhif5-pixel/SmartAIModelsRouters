@@ -1,0 +1,14 @@
+{
+  "name": "hif-universal",
+  "displayName": "HIF Universal Orchestrator",
+  "version": "0.4.0",
+  "description": "Multi-domain AI orchestration workflows by ZirconAI.fr: plan substantial tasks, pick the lightest suitable model, coordinate specialist agents, evaluate projects independently and report what remains. Skills only; the optional HIF MCP runtime is installed separately.",
+  "author": {
+    "name": "ZirconAI.fr",
+    "url": "https://zirconai.fr"
+  },
+  "homepage": "https://zirconai.fr",
+  "repository": "https://github.com/yassineelhif5-pixel/SmartAIModelsRouters",
+  "license": "Apache-2.0",
+  "keywords": ["orchestration", "multi-agent", "workflow", "software-engineering", "architecture", "database", "project-evaluation"]
+}
