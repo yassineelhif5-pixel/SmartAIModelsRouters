@@ -89,11 +89,21 @@ further calls.
 Install the HIF workflows in the assistant you already pay for. No HIF key is needed:
 the skills use your assistant's own model and tools.
 
-```bash
-bash scripts/install-hif-skills.sh          # Linux / macOS
-.\scripts\install-hif-skills.ps1            # Windows PowerShell
-python scripts/package-skills.py            # ZIP files for web assistants
-```
+The skills follow the open Agent Skills format (`SKILL.md`), so the same files work across assistants.
+Ready-made ZIP files are attached to each [GitHub release](https://github.com/yassineelhif5-pixel/SmartAIModelsRouters/releases).
+
+| Assistant | How to install |
+| --- | --- |
+| Claude (web, desktop) | Settings → Skills → Upload a skill, then pick `hif.zip` (and any other skill ZIP) from the latest release |
+| Claude Code | `/plugin marketplace add yassineelhif5-pixel/SmartAIModelsRouters` then `/plugin install hif-universal@zirconai-hif` |
+| ChatGPT (Business, Enterprise, Edu) | Skills → Create → Upload from your computer, then pick a skill ZIP from the latest release |
+| Codex | `codex plugin marketplace add yassineelhif5-pixel/SmartAIModelsRouters --ref main` |
+| Gemini CLI | `gemini skills install https://github.com/yassineelhif5-pixel/SmartAIModelsRouters.git --path skills/hif` |
+| Copilot, Cursor, Codex, Gemini and others | `npx skills add yassineelhif5-pixel/SmartAIModelsRouters` |
+| Any of the above, from a clone | `bash scripts/install-hif-skills.sh` (Linux, macOS) or `.\scripts\install-hif-skills.ps1` (Windows) |
+
+A skill on its own makes the assistant follow the HIF method with its own model. Calls to
+several providers need the HIF runtime and its MCP server (`hif mcp`), installed separately.
 
 | Skill | Workflow |
 | --- | --- |
