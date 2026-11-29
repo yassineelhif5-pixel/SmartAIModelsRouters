@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "hif-universal",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Universal multi-domain AI orchestration skill with modular workflows for independent project evaluation, approval-gated counter-testing and adaptive execution.",
   "author": {
     "name": "ZirconAI.fr",
