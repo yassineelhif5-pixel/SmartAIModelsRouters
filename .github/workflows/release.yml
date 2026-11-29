@@ -1,6 +1,6 @@
 name: Release
 
-# Runs when a version tag (v0.4.0, v0.5.0...) is pushed:
+# Runs when a version tag (v0.4.0, v0.5.0...) is pushed, or created with a release on github.com:
 # 1. builds the Python package, the skill ZIPs and the plugin ZIP;
 # 2. creates the GitHub release with those files attached;
 # 3. publishes to PyPI only when the repository variable PYPI_PUBLISH is "true".
@@ -50,8 +50,14 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           awk -v v="$version" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > "$notes"
           [ -s "$notes" ] || echo "HIF $GITHUB_REF_NAME" > "$notes"
-          gh release create "$GITHUB_REF_NAME" --title "HIF $GITHUB_REF_NAME" --notes-file "$notes" \
-            artifacts/release-assets/*.zip artifacts/dist/*
+          files=(artifacts/release-assets/*.zip artifacts/dist/*)
+          # A release created by hand on github.com (which also creates the tag) gets the files
+          # attached; otherwise the workflow creates the release itself.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --title "HIF $GITHUB_REF_NAME" --notes-file "$notes" "${files[@]}"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
 
